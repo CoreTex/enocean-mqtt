@@ -19,19 +19,28 @@ class Communicator:
     mqtt = None
     enocean = None
 
+    CONNECTION_RETURN_CODE = [
+        "connection successful",
+        "incorrect protocol version",
+        "invalid client identifier",
+        "server unavailable",
+        "bad username or password",
+        "not authorised",
+    ]
+
     def __init__(self, config, sensors):
         self.conf = config
         self.sensors = sensors
 
         # check for mandatory configuration
         if 'mqtt_host' not in self.conf or 'enocean_port' not in self.conf:
-            raise KeyError("Mandatory configuration not found: mqtt_host/enocean_port")
+            raise Exception("Mandatory configuration not found: mqtt_host/enocean_port")
         mqtt_port = int(self.conf['mqtt_port']) if 'mqtt_port' in self.conf else 1883
         mqtt_keepalive = int(self.conf['mqtt_keepalive']) if 'mqtt_keepalive' in self.conf else 60
 
         # setup mqtt connection
         client_id = self.conf['mqtt_client_id'] if 'mqtt_client_id' in self.conf else ''
-        self.mqtt = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
+        self.mqtt = mqtt.Client(client_id=client_id)
         self.mqtt.on_connect = self._on_connect
         self.mqtt.on_disconnect = self._on_disconnect
         self.mqtt.on_message = self._on_mqtt_message
@@ -69,23 +78,27 @@ class Communicator:
     #=============================================================================================
     # MQTT CLIENT
     #=============================================================================================
-    def _on_connect(self, mqtt_client, _userdata, _flags, reason_code, _properties):
+    def _on_connect(self, mqtt_client, _userdata, _flags, return_code):
         '''callback for when the client receives a CONNACK response from the MQTT server.'''
-        if reason_code == 0:
+        if return_code == 0:
             logging.info("Succesfully connected to MQTT broker.")
             # listen to enocean send requests
             for cur_sensor in self.sensors:
                 # logging.debug("MQTT subscribing: %s", cur_sensor['name']+'/req/#')
                 mqtt_client.subscribe(cur_sensor['name']+'/req/#')
         else:
-            logging.error("Error connecting to MQTT broker: %s", reason_code)
+            logging.error("Error connecting to MQTT broker: %s",
+                          self.CONNECTION_RETURN_CODE[return_code]
+                          if return_code < len(self.CONNECTION_RETURN_CODE) else return_code)
 
-    def _on_disconnect(self, _mqtt_client, _userdata, _flags, reason_code, _properties):
+    def _on_disconnect(self, _mqtt_client, _userdata, return_code):
         '''callback for when the client disconnects from the MQTT server.'''
-        if reason_code == 0:
+        if return_code == 0:
             logging.warning("Successfully disconnected from MQTT broker")
         else:
-            logging.warning("Unexpectedly disconnected from MQTT broker: %s", reason_code)
+            logging.warning("Unexpectedly disconnected from MQTT broker: %s",
+                            self.CONNECTION_RETURN_CODE[return_code]
+                            if return_code < len(self.CONNECTION_RETURN_CODE) else return_code)
 
     def _on_mqtt_message(self, _mqtt_client, _userdata, msg):
         '''the callback for when a PUBLISH message is received from the MQTT server.'''
@@ -107,7 +120,7 @@ class Communicator:
         if not found_topic:
             logging.warning("Unexpected or erroneous MQTT message: %s: %s", msg.topic, msg.payload)
 
-    def _on_mqtt_publish(self, _mqtt_client, _userdata, _mid, _reason_codes, _properties):
+    def _on_mqtt_publish(self, _mqtt_client, _userdata, _mid):
         '''the callback for when a PUBLISH message is successfully sent to the MQTT server.'''
         #logging.debug("Published MQTT message "+str(mid))
 
@@ -135,28 +148,20 @@ class Communicator:
                     self._send_message(cur_sensor, clear)
 
                 else:
+                    found_topic = True
                     # parse message content
                     value = None
                     try:
                         value = int(msg.payload)
                     except ValueError:
-                        try:
-                            value = float(msg.payload)
-                        except ValueError:
-                            logging.warning("Cannot parse int nor float value for %s: %s",
-                                            msg.topic, msg.payload)
-                            # Prevent storing undefined value, as it will
-                            # trigger exception in EnOcean library
-                            break
+                        logging.warning("Cannot parse int value for %s: %s", msg.topic, msg.payload)
+                        # Prevent storing undefined value, as it will trigger exception in EnOcean library
+                        return
                     # store received data
                     logging.debug("%s: %s=%s", cur_sensor['name'], prop, value)
-                    found_topic = True
                     if 'data' not in cur_sensor:
                         cur_sensor['data'] = {}
                     cur_sensor['data'][prop] = value
-
-                # The targeted sensor has been found and the MQTT message has been handled
-                break
 
         return found_topic
 
@@ -184,25 +189,13 @@ class Communicator:
                         del mqtt_json_payload['send']
 
                     # Parse message content
-                    for topic in tuple(mqtt_json_payload.keys()):
-                        if not isinstance(mqtt_json_payload[topic], (int,float,str)):
-                            logging.warning("Cannot parse int nor float value for %s: %s",
-                                            topic, mqtt_json_payload[topic])
-                            # Prevent storing undefined value, as it will
-                            # trigger exception in EnOcean library
+                    for topic in mqtt_json_payload:
+                        try:
+                            mqtt_json_payload[topic] = int(mqtt_json_payload[topic])
+                        except ValueError:
+                            logging.warning("Cannot parse int value for %s: %s", topic, mqtt_json_payload[topic])
+                            # Prevent storing undefined value, as it will trigger exception in EnOcean library
                             del mqtt_json_payload[topic]
-                        elif isinstance(mqtt_json_payload[topic], str):
-                            try:
-                                mqtt_json_payload[topic] = int(mqtt_json_payload[topic])
-                            except ValueError:
-                                try:
-                                    mqtt_json_payload[topic] = float(mqtt_json_payload[topic])
-                                except ValueError:
-                                    logging.warning("Cannot parse int nor float value for %s: %s",
-                                    topic, mqtt_json_payload[topic])
-                                    # Prevent storing undefined value, as it will
-                                    # trigger exception in EnOcean library
-                                    del mqtt_json_payload[topic]
 
                     # Append received data to cur_sensor['data'].
                     # This will keep the possibility to pass single topic/payload as done with
@@ -214,7 +207,7 @@ class Communicator:
                     cur_sensor['data'].update(mqtt_json_payload)
 
                     # Finally, send the message
-                    if send:
+                    if send == True:
                         self._send_message(cur_sensor, clear)
 
                 # The targeted sensor has been found and the MQTT message has been handled
@@ -249,7 +242,7 @@ class Communicator:
         self._send_packet(sensor, destination, command)
 
         # Clear sent data, if requested by the sent message
-        if clear:
+        if clear == True:
             logging.debug('Clearing data buffer.')
             del sensor['data']
 
@@ -268,11 +261,11 @@ class Communicator:
         if profile:
             # Loop over profile contents
             for source in profile.contents:
-                if not source.name:
-                    continue
-                # Check the current shortcut matches the command shortcut
-                if source['shortcut'] == sensor.get('command'):
-                    return packet.eep._get_raw(source, packet._bit_data)
+               if not source.name:
+                   continue
+               # Check the current shortcut matches the command shortcut
+               if source['shortcut'] == sensor.get('command'):
+                   return packet.eep._get_raw(source, packet._bit_data)
 
         # If profile or command shortcut not found,
         # return None for default handling of the packet

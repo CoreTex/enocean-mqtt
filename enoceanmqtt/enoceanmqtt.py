@@ -110,8 +110,20 @@ def main():
     sensors, global_config = load_config_file(conf['config'])
     conf.update(global_config)
 
+    # Select the overlay
+    if str(global_config.get('overlay')).lower() == "ha":
+        try:
+            from enoceanmqtt.overlays.homeassistant.ha_communicator import HACommunicator
+        except ImportError:
+            logging.error("Unable to import Home Assistant overlay")
+            return
+        logging.info("Selected overlay : Home Assistant")
+        com = HACommunicator(conf, sensors)
+    else:
+        logging.info("Selected overlay : None")
+        com = Communicator(conf, sensors)
+
     # start working
-    com = Communicator(conf, sensors)
     try:
         com.run()
 
