@@ -11,3 +11,5 @@ man
 MANIFEST
 dist
 *.priv
+__pycache__/
+enoceanmqtt/overlays/homeassistant/device_db.json

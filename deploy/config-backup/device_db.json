@@ -1,0 +1,531 @@
+{
+    "_default": {
+        "1": {
+            "uid": "F60201_FF9E0A93_FFF5E701",
+            "address": 4288547475,
+            "name": "enocean/licht_og_spielzimmer",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A93_FFF5E701_switch/config",
+                "sensor/enocean_F60201_FF9E0A93_FFF5E701_rssi/config",
+                "sensor/enocean_F60201_FF9E0A93_FFF5E701_last_seen/config"
+            ]
+        },
+        "2": {
+            "uid": "F60201_FF9E0A8D_FFF5E702",
+            "address": 4288547469,
+            "name": "enocean/licht_og_empore",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8D_FFF5E702_switch/config",
+                "sensor/enocean_F60201_FF9E0A8D_FFF5E702_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8D_FFF5E702_last_seen/config"
+            ]
+        },
+        "3": {
+            "uid": "F60201_FF9E0A8E_FFF5E703",
+            "address": 4288547470,
+            "name": "enocean/licht_og_badezimmer",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8E_FFF5E703_switch/config",
+                "sensor/enocean_F60201_FF9E0A8E_FFF5E703_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8E_FFF5E703_last_seen/config"
+            ]
+        },
+        "4": {
+            "uid": "F60201_FF9E0A8F_FFF5E721",
+            "address": 4288547471,
+            "name": "enocean/licht_og_badezimmer_spiegel",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8F_FFF5E721_switch/config",
+                "sensor/enocean_F60201_FF9E0A8F_FFF5E721_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8F_FFF5E721_last_seen/config"
+            ]
+        },
+        "5": {
+            "uid": "F60201_FF9E0A90_FFF5E704",
+            "address": 4288547472,
+            "name": "enocean/licht_og_schlafzimmer",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A90_FFF5E704_switch/config",
+                "sensor/enocean_F60201_FF9E0A90_FFF5E704_rssi/config",
+                "sensor/enocean_F60201_FF9E0A90_FFF5E704_last_seen/config"
+            ]
+        },
+        "6": {
+            "uid": "F60201_FF9E0A92_FFF5E705",
+            "address": 4288547474,
+            "name": "enocean/licht_og_buero",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A92_FFF5E705_switch/config",
+                "sensor/enocean_F60201_FF9E0A92_FFF5E705_rssi/config",
+                "sensor/enocean_F60201_FF9E0A92_FFF5E705_last_seen/config"
+            ]
+        },
+        "7": {
+            "uid": "F60201_FF9E0A82_FFF5E706",
+            "address": 4288547458,
+            "name": "enocean/licht_eg_diele",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A82_FFF5E706_switch/config",
+                "sensor/enocean_F60201_FF9E0A82_FFF5E706_rssi/config",
+                "sensor/enocean_F60201_FF9E0A82_FFF5E706_last_seen/config"
+            ]
+        },
+        "8": {
+            "uid": "F60201_FF9E0A86_FFF5E707",
+            "address": 4288547462,
+            "name": "enocean/licht_eg_wc",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A86_FFF5E707_switch/config",
+                "sensor/enocean_F60201_FF9E0A86_FFF5E707_rssi/config",
+                "sensor/enocean_F60201_FF9E0A86_FFF5E707_last_seen/config"
+            ]
+        },
+        "9": {
+            "uid": "F60201_FF9E0A84_FFF5E708",
+            "address": 4288547460,
+            "name": "enocean/licht_eg_gast",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A84_FFF5E708_switch/config",
+                "sensor/enocean_F60201_FF9E0A84_FFF5E708_rssi/config",
+                "sensor/enocean_F60201_FF9E0A84_FFF5E708_last_seen/config"
+            ]
+        },
+        "10": {
+            "uid": "F60201_FF9E0A85_FFF5E709",
+            "address": 4288547461,
+            "name": "enocean/licht_eg_technik",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A85_FFF5E709_switch/config",
+                "sensor/enocean_F60201_FF9E0A85_FFF5E709_rssi/config",
+                "sensor/enocean_F60201_FF9E0A85_FFF5E709_last_seen/config"
+            ]
+        },
+        "11": {
+            "uid": "F60201_FF9E0A89_FFF5E70A",
+            "address": 4288547465,
+            "name": "enocean/licht_eg_kueche",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A89_FFF5E70A_switch/config",
+                "sensor/enocean_F60201_FF9E0A89_FFF5E70A_rssi/config",
+                "sensor/enocean_F60201_FF9E0A89_FFF5E70A_last_seen/config"
+            ]
+        },
+        "12": {
+            "uid": "F60201_FF9E0A88_FFF5E70B",
+            "address": 4288547464,
+            "name": "enocean/licht_eg_speisekammer",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A88_FFF5E70B_switch/config",
+                "sensor/enocean_F60201_FF9E0A88_FFF5E70B_rssi/config",
+                "sensor/enocean_F60201_FF9E0A88_FFF5E70B_last_seen/config"
+            ]
+        },
+        "13": {
+            "uid": "F60201_FF9E0A8A_FFF5E70C",
+            "address": 4288547466,
+            "name": "enocean/licht_eg_wohnbereich",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8A_FFF5E70C_switch/config",
+                "sensor/enocean_F60201_FF9E0A8A_FFF5E70C_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8A_FFF5E70C_last_seen/config"
+            ]
+        },
+        "14": {
+            "uid": "F60201_FFFFFFFF_FFF5E70D",
+            "address": 4294967295,
+            "name": "enocean/licht_eg_essbereich",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFFFFFFF_FFF5E70D_switch/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E70D_rssi/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E70D_last_seen/config"
+            ]
+        },
+        "15": {
+            "uid": "F60201_FF9E0A83_FFF5E70E",
+            "address": 4288547459,
+            "name": "enocean/licht_eg_treppenstufen",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A83_FFF5E70E_switch/config",
+                "sensor/enocean_F60201_FF9E0A83_FFF5E70E_rssi/config",
+                "sensor/enocean_F60201_FF9E0A83_FFF5E70E_last_seen/config"
+            ]
+        },
+        "16": {
+            "uid": "F60201_FF9E0A87_FFF5E70F",
+            "address": 4288547463,
+            "name": "enocean/licht_eg_wcspiegel",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A87_FFF5E70F_switch/config",
+                "sensor/enocean_F60201_FF9E0A87_FFF5E70F_rssi/config",
+                "sensor/enocean_F60201_FF9E0A87_FFF5E70F_last_seen/config"
+            ]
+        },
+        "17": {
+            "uid": "F60201_FF9E0A8C_FFF5E710",
+            "address": 4288547468,
+            "name": "enocean/licht_outdoor_terasse_ost",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8C_FFF5E710_switch/config",
+                "sensor/enocean_F60201_FF9E0A8C_FFF5E710_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8C_FFF5E710_last_seen/config"
+            ]
+        },
+        "18": {
+            "uid": "F60201_FF9E0A8B_FFF5E711",
+            "address": 4288547467,
+            "name": "enocean/licht_outdoor_terasse_sued",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A8B_FFF5E711_switch/config",
+                "sensor/enocean_F60201_FF9E0A8B_FFF5E711_rssi/config",
+                "sensor/enocean_F60201_FF9E0A8B_FFF5E711_last_seen/config"
+            ]
+        },
+        "19": {
+            "uid": "F60201_FFA38C88_FFF5E712",
+            "address": 4288908424,
+            "name": "enocean/licht_outdoor_carport_innen",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFA38C88_FFF5E712_switch/config",
+                "sensor/enocean_F60201_FFA38C88_FFF5E712_rssi/config",
+                "sensor/enocean_F60201_FFA38C88_FFF5E712_last_seen/config"
+            ]
+        },
+        "20": {
+            "uid": "F60201_FFA38C87_FFF5E713",
+            "address": 4288908423,
+            "name": "enocean/licht_outdoor_carport_aussen",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFA38C87_FFF5E713_switch/config",
+                "sensor/enocean_F60201_FFA38C87_FFF5E713_rssi/config",
+                "sensor/enocean_F60201_FFA38C87_FFF5E713_last_seen/config"
+            ]
+        },
+        "21": {
+            "uid": "F60201_FF9E0A81_FFF5E714",
+            "address": 4288547457,
+            "name": "enocean/licht_outdoor_hauseingang",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A81_FFF5E714_switch/config",
+                "sensor/enocean_F60201_FF9E0A81_FFF5E714_rssi/config",
+                "sensor/enocean_F60201_FF9E0A81_FFF5E714_last_seen/config"
+            ]
+        },
+        "22": {
+            "uid": "F60201_FFFFFFFF_FFF5E715",
+            "address": 4294967295,
+            "name": "enocean/licht_outdoor_gartenhaus",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFFFFFFF_FFF5E715_switch/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E715_rssi/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E715_last_seen/config"
+            ]
+        },
+        "23": {
+            "uid": "F60201_FFFFFFFF_FFF5E722",
+            "address": 4294967295,
+            "name": "enocean/licht_outdoor_maehroboter",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFFFFFFF_FFF5E722_switch/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E722_rssi/config",
+                "sensor/enocean_F60201_FFFFFFFF_FFF5E722_last_seen/config"
+            ]
+        },
+        "24": {
+            "uid": "F60201_FF9E0A96_FFF5E723",
+            "address": 4288547478,
+            "name": "enocean/licht_outdoor_zuleitung_carport",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FF9E0A96_FFF5E723_switch/config",
+                "sensor/enocean_F60201_FF9E0A96_FFF5E723_rssi/config",
+                "sensor/enocean_F60201_FF9E0A96_FFF5E723_last_seen/config"
+            ]
+        },
+        "25": {
+            "uid": "F60201_FFA38C86_FFF5E724",
+            "address": 4288908422,
+            "name": "enocean/strom_outdoor_carport_schwarz",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFA38C86_FFF5E724_switch/config",
+                "sensor/enocean_F60201_FFA38C86_FFF5E724_rssi/config",
+                "sensor/enocean_F60201_FFA38C86_FFF5E724_last_seen/config"
+            ]
+        },
+        "26": {
+            "uid": "F60201_FFA38C85_FFF5E725",
+            "address": 4288908421,
+            "name": "enocean/strom_outdoor_carport_grau",
+            "rorg": 246,
+            "func": 2,
+            "type": 1,
+            "cfgtopics": [
+                "switch/enocean_F60201_FFA38C85_FFF5E725_switch/config",
+                "sensor/enocean_F60201_FFA38C85_FFF5E725_rssi/config",
+                "sensor/enocean_F60201_FFA38C85_FFF5E725_last_seen/config"
+            ]
+        },
+        "37": {
+            "uid": "A53808_FF9E0A91_FFF5E720",
+            "address": 4288547473,
+            "name": "enocean/dimmer_eg_essbereich",
+            "rorg": 165,
+            "func": 56,
+            "type": 8,
+            "cfgtopics": [
+                "switch/enocean_A53808_FF9E0A91_FFF5E720_switch_COM1/config",
+                "light/enocean_A53808_FF9E0A91_FFF5E720_light_COM1/config",
+                "button/enocean_A53808_FF9E0A91_FFF5E720_pairing/config",
+                "light/enocean_A53808_FF9E0A91_FFF5E720_dimmer/config",
+                "sensor/enocean_A53808_FF9E0A91_FFF5E720_rssi/config",
+                "sensor/enocean_A53808_FF9E0A91_FFF5E720_last_seen/config"
+            ]
+        },
+        "38": {
+            "uid": "A50601_0528FCDA_NONE",
+            "address": 86572250,
+            "name": "enocean/sensor_lichtsensor_eg_terasse_essbereich",
+            "rorg": 165,
+            "func": 6,
+            "type": 1,
+            "cfgtopics": [
+                "sensor/enocean_A50601_0528FCDA_NONE_v_raw/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_voltage/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_lux_raw/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_lux/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_ill1_raw/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_ill1/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_ill2_raw/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_ill2/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_rssi/config",
+                "sensor/enocean_A50601_0528FCDA_NONE_last_seen/config"
+            ]
+        },
+        "59": {
+            "uid": "A53F7F_FF9E0AA1_FFF5E716",
+            "address": 4288547489,
+            "name": "enocean/rollo_og_badezimmer",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0AA1_FFF5E716_cover/config",
+                "button/enocean_A53F7F_FF9E0AA1_FFF5E716_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0AA1_FFF5E716_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0AA1_FFF5E716_last_seen/config"
+            ]
+        },
+        "60": {
+            "uid": "A53F7F_FF9E0AA0_FFF5E717",
+            "address": 4288547488,
+            "name": "enocean/rollo_og_spielzimmer",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0AA0_FFF5E717_cover/config",
+                "button/enocean_A53F7F_FF9E0AA0_FFF5E717_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0AA0_FFF5E717_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0AA0_FFF5E717_last_seen/config"
+            ]
+        },
+        "61": {
+            "uid": "A53F7F_FF9E0A9E_FFF5E718",
+            "address": 4288547486,
+            "name": "enocean/rollo_og_schlafzimmer",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A9E_FFF5E718_cover/config",
+                "button/enocean_A53F7F_FF9E0A9E_FFF5E718_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A9E_FFF5E718_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A9E_FFF5E718_last_seen/config"
+            ]
+        },
+        "62": {
+            "uid": "A53F7F_FF9E0A9F_FFF5E719",
+            "address": 4288547487,
+            "name": "enocean/rollo_og_buero",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A9F_FFF5E719_cover/config",
+                "button/enocean_A53F7F_FF9E0A9F_FFF5E719_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A9F_FFF5E719_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A9F_FFF5E719_last_seen/config"
+            ]
+        },
+        "63": {
+            "uid": "A53F7F_FF9E0A9C_FFF5E71A",
+            "address": 4288547484,
+            "name": "enocean/rollo_eg_wc",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A9C_FFF5E71A_cover/config",
+                "button/enocean_A53F7F_FF9E0A9C_FFF5E71A_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A9C_FFF5E71A_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A9C_FFF5E71A_last_seen/config"
+            ]
+        },
+        "65": {
+            "uid": "A53F7F_FF9E0A99_FFF5E71C",
+            "address": 4288547481,
+            "name": "enocean/rollo_eg_wohnbereich",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A99_FFF5E71C_cover/config",
+                "button/enocean_A53F7F_FF9E0A99_FFF5E71C_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A99_FFF5E71C_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A99_FFF5E71C_last_seen/config"
+            ]
+        },
+        "66": {
+            "uid": "A53F7F_FF9E0A98_FFF5E71D",
+            "address": 4288547480,
+            "name": "enocean/rollo_eg_gast",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A98_FFF5E71D_cover/config",
+                "button/enocean_A53F7F_FF9E0A98_FFF5E71D_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A98_FFF5E71D_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A98_FFF5E71D_last_seen/config"
+            ]
+        },
+        "67": {
+            "uid": "A53F7F_FF9E0A9D_FFF5E71E",
+            "address": 4288547485,
+            "name": "enocean/rollo_eg_technik",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A9D_FFF5E71E_cover/config",
+                "button/enocean_A53F7F_FF9E0A9D_FFF5E71E_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A9D_FFF5E71E_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A9D_FFF5E71E_last_seen/config"
+            ]
+        },
+        "68": {
+            "uid": "A53F7F_FF9E0A9B_FFF5E71F",
+            "address": 4288547483,
+            "name": "enocean/rollo_eg_kueche",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FF9E0A9B_FFF5E71F_cover/config",
+                "button/enocean_A53F7F_FF9E0A9B_FFF5E71F_teach_in/config",
+                "sensor/enocean_A53F7F_FF9E0A9B_FFF5E71F_rssi/config",
+                "sensor/enocean_A53F7F_FF9E0A9B_FFF5E71F_last_seen/config"
+            ]
+        },
+        "69": {
+            "uid": "A53F7F_FFFFFFFF_FFF5E71B",
+            "address": 4294967295,
+            "name": "enocean/rollo_eg_essbereich",
+            "rorg": 165,
+            "func": 63,
+            "type": 127,
+            "cfgtopics": [
+                "cover/enocean_A53F7F_FFFFFFFF_FFF5E71B_cover/config",
+                "button/enocean_A53F7F_FFFFFFFF_FFF5E71B_teach_in/config",
+                "sensor/enocean_A53F7F_FFFFFFFF_FFF5E71B_rssi/config",
+                "sensor/enocean_A53F7F_FFFFFFFF_FFF5E71B_last_seen/config"
+            ]
+        },
+        "70": {
+            "uid": "F60401_FEEB36F1_NONE",
+            "address": 4276827889,
+            "name": "enocean/bewegungsmelder_outdoor_hofeinfahrt",
+            "rorg": 246,
+            "func": 4,
+            "type": 1,
+            "cfgtopics": [
+                "binary_sensor/enocean_F60401_FEEB36F1_NONE_status/config",
+                "sensor/enocean_F60401_FEEB36F1_NONE_rssi/config",
+                "sensor/enocean_F60401_FEEB36F1_NONE_last_seen/config"
+            ]
+        }
+    }
+}
