@@ -6,9 +6,10 @@ import queue
 import numbers
 import json
 import platform
+from datetime import timezone
 
 from enocean.communicators.serialcommunicator import SerialCommunicator
-from enocean.protocol.packet import RadioPacket
+from enocean.protocol.packet import RadioPacket, UTETeachInPacket
 from enocean.protocol.constants import PACKET, RETURN_CODE, RORG
 import enocean.utils
 import paho.mqtt.client as mqtt
@@ -350,12 +351,27 @@ class Communicator:
                     # Store receive date
                     # Use underscore so that it is unique and doesn't
                     # match a potential future EnOcean EEP field.
-                    mqtt_json['_DATE_'] = packet.received.isoformat()
+                    mqtt_json['_DATE_'] = packet.received.replace(tzinfo=timezone.utc).isoformat()
 
                     # Handling received data packet
                     found_property = self._handle_data_packet( packet, cur_sensor, mqtt_json)
                     if not found_property:
                         logging.warning("message not interpretable: %s", cur_sensor['name'])
+                        retain = str(cur_sensor.get('persistent')) in ("True", "true", "1")
+                        diag_data = {k: v for k, v in mqtt_json.items() if k.startswith('_')}
+                        # A5/4BS position feedback from roller shutter actuators (e.g. Eltako FSB14)
+                        if (packet.rorg == RORG.BS4 and
+                                len(packet.data) >= 5 and
+                                packet.data[4] & 0x08):  # LRN bit=1 means data telegram
+                            raw_pos = packet.data[2]  # DB2: 0=open, 255=closed
+                            pos = round(raw_pos * 100 / 255)
+                            pos_data = {'POS': pos}
+                            pos_data.update(diag_data)
+                            channel_topic = cur_sensor['name'] + '/CMD4'
+                            self.mqtt.publish(channel_topic, json.dumps(pos_data), retain=retain)
+                            logging.debug("%s: A5 position feedback raw=%d → POS=%d", cur_sensor['name'], raw_pos, pos)
+                        elif diag_data:
+                            self.mqtt.publish(cur_sensor['name'], json.dumps(diag_data), retain=retain)
                     else:
                         self._publish_mqtt(cur_sensor, mqtt_json)
                 else:
@@ -370,7 +386,7 @@ class Communicator:
         found_property = False
         if packet.packet_type == PACKET.RADIO and packet.rorg == sensor['rorg']:
             # radio packet of proper rorg type received; parse EEP
-            direction = sensor.get('direction')
+            direction = sensor.get('direction') or None
 
             # Retrieve command from the received packet and pass it to parse_eep()
             command = None
@@ -407,9 +423,18 @@ class Communicator:
     #=============================================================================================
     def _reply_packet(self, in_packet, sensor):
         '''send enocean message as a reply to an incoming message'''
-        # prepare addresses
-        destination = in_packet.sender
+        # UTE teach-in requires a proper UTE response packet (RORG=0xD4), not a VLD data packet
+        if isinstance(in_packet, UTETeachInPacket):
+            sender_id = [(sensor['sender'] >> i*8) & 0xff for i in reversed(range(4))] \
+                        if 'sender' in sensor else self.enocean_sender
+            response = in_packet.create_response_packet(sender_id)
+            logging.info("Sending UTE teach-in response from %s to %s",
+                         enocean.utils.to_hex_string(sender_id),
+                         enocean.utils.to_hex_string(in_packet.sender))
+            self.enocean.send(response)
+            return
 
+        destination = in_packet.sender
         self._send_packet(sensor, destination, None, True,
                           in_packet.data if in_packet.learn else None)
 
@@ -418,7 +443,7 @@ class Communicator:
         '''triggers sending of an enocean packet'''
         # determine direction indicator
         if 'direction' in sensor:
-            direction = sensor['direction']
+            direction = sensor['direction'] or None  # empty string → None (same fix as _handle_data_packet)
             if negate_direction:
                 # we invert the direction in this reply
                 direction = 1 if direction == 2 else 2
@@ -513,8 +538,8 @@ class Communicator:
         # interpret packet, read properties and publish to MQTT
         self._read_packet(packet)
 
-        # check for neccessary reply
-        if str(found_sensor.get('answer')) in ("True", "true", "1"):
+        # check for necessary reply — only respond to learn/UTE packets, never to data packets
+        if str(found_sensor.get('answer')) in ("True", "true", "1") and packet.learn:
             self._reply_packet(packet, found_sensor)
 
 

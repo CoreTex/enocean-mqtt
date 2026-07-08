@@ -1185,38 +1185,6 @@
                  tilt_command_topic: "req"
                  tilt_command_template: >-
                    {"CMD":"1","POS":"127","ANG":"{{ tilt_position }}","REPO":"0","LOCK":"0","CHN":"0","send":"clear"}
-            - component: "cover"
-              name: "cover2"
-              config:
-                 command_topic: "req"
-                 payload_open: >-
-                   {"CMD":"1","POS":"0","ANG":"127","REPO":"0","LOCK":"0","CHN":"0","send":"clear"}
-                 payload_close: >-
-                   {"CMD":"1","POS":"100","ANG":"127","REPO":"0","LOCK":"0","CHN":"0","send":"clear"}
-                 payload_stop: >-
-                   {"CMD":"2","CHN":"0","send":"clear"}
-                 position_topic: "CMD4"
-                 position_open: 0
-                 position_closed: 100
-                 position_template: >-
-                   {% if (value_json.POS <= 100) and (value_json.POS >= 0) %}
-                     {{ value_json.POS }}
-                   {% else %}
-                     {{ state_attr(entity_id,"current_position")|int(default=0) }}
-                   {% endif %}
-                 set_position_topic: "req"
-                 set_position_template: >-
-                   {"CMD":"1","POS":"{{ 100 - position }}","ANG":"127","REPO":"0","LOCK":"0","CHN":"0","send":"clear"}
-                 tilt_status_topic: "CMD4"
-                 tilt_status_template: >-
-                   {% if (value_json.ANG <= 100) and (value_json.ANG >= 0) %}
-                     {{ value_json.ANG }}
-                   {% else %}
-                     {{ state_attr(entity_id,"current_tilt_position")|int(default=0) }}
-                   {% endif %}
-                 tilt_command_topic: "req"
-                 tilt_command_template: >-
-                   {"CMD":"1","POS":"127","ANG":"{{ tilt_position }}","REPO":"0","LOCK":"0","CHN":"0","send":"clear"}
       0x02: *D20500
    0x14:
       0x30:
@@ -4085,6 +4053,44 @@
                  state_topic: ""
                  value_template: >-
                    {% if value_json.DI0 == 0 %}OFF{% else %}ON{% endif %}
+   0x3F:
+      0x7F:
+         device_config:
+            command: ""
+            channel: ""
+            log_learn: ""
+            direction: ""
+            answer: ""
+            manufacturer: "Eltako GmbH"
+            model: "enocean.eltako.fsb14"
+         entities:
+            - component: "cover"
+              name: "cover"
+              config:
+                 command_topic: "req"
+                 payload_open: >-
+                   {"DB3":0,"DB2":255,"DB1":1,"DB0":8,"send":"clear"}
+                 payload_close: >-
+                   {"DB3":0,"DB2":255,"DB1":2,"DB0":8,"send":"clear"}
+                 payload_stop: >-
+                   {"DB3":0,"DB2":0,"DB1":0,"DB0":8,"send":"clear"}
+                 optimistic: false
+                 position_topic: "CMD4"
+                 position_template: >-
+                   {% if value_json.POS is defined %}
+                     {{ value_json.POS }}
+                   {% else %}
+                     {{ state_attr(entity_id,"current_position")|int(default=0) }}
+                   {% endif %}
+                 set_position_topic: "req"
+                 set_position_template: >-
+                   {"DB3":0,"DB2":255,"DB1":{% if position > (state_attr(entity_id,'current_position')|int(default=50)) %}1{% else %}2{% endif %},"DB0":8,"HA_TARGET":{{ position|int }},"send":"clear"}
+            - component: "button"
+              name: "teach_in"
+              config:
+                 command_topic: "req"
+                 payload_press: >-
+                   {"DB3":255,"DB2":248,"DB1":13,"DB0":128,"send":"clear"}
    0x38:
       0x08:
          device_config:
@@ -4093,6 +4099,8 @@
             log_learn: ""
             direction: ""
             answer: ""
+            manufacturer: "Eltako GmbH"
+            model: "enocean.eltako.fud14"
          entities:
             - component: "switch"
               name: "switch_COM1"
@@ -4120,14 +4128,21 @@
                  payload_press: >-
                    {"send":"clear"}
             - component: "light"
-              name: "light_COM2"
+              name: "dimmer"
               config:
-                 schema: "template"
+                 brightness_scale: 100
                  command_topic: "req"
-                 command_on_template: >-
-                   {"COM":"2","EDIM":"100","RMP":"1","EDIMR":"0","STR":"0","SW":"1","send":"clear"}
-                 command_off_template: >-
-                   {"COM":"2","EDIM":"0","RMP":"1","EDIMR":"0","STR":"0","SW":"0","send":"clear"}
+                 payload_on: '{"COM":"2","EDIM":"100","RMP":"1","EDIMR":"0","STR":"0","SW":"1","send":"clear"}'
+                 payload_off: '{"COM":"2","EDIM":"0","RMP":"1","EDIMR":"0","STR":"0","SW":"0","send":"clear"}'
+                 brightness_command_topic: "req"
+                 brightness_command_template: >-
+                   {"COM":"2","EDIM":{{ value }},"RMP":"1","EDIMR":"0","STR":"0","SW":{% if value > 0 %}1{% else %}0{% endif %},"send":"clear"}
+                 state_topic: "CMD2"
+                 state_value_template: >-
+                   {% if value_json.SW == 1 or value_json.EDIM|int > 0 %}on{% else %}off{% endif %}
+                 brightness_state_topic: "CMD2"
+                 brightness_value_template: "{{ value_json.EDIM | int }}"
+                 optimistic: false
 0xF6:
    0x02:
       0x01: &F60201
@@ -4137,46 +4152,22 @@
             log_learn: ""
             direction: ""
             answer: ""
+            manufacturer: "Eltako GmbH"
+            model: "enocean.eltako.fsr14-4x"
          entities:
-            - component: binary_sensor
-              name: "pressed"
+            - component: switch
+              name: switch
               config:
+                 optimistic: false
                  state_topic: ""
-                 value_template: "{{ value_json.EB }}"
-                 payload_on: "1"
-                 payload_off: "0"
-            - component: binary_sensor
-              name: "AI_pressed"
-              config:
-                 state_topic: ""
-                 payload_on: "on"
-                 payload_off: "off"
                  value_template: >-
-                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
-            - component: binary_sensor
-              name: "AO_pressed"
-              config:
-                 state_topic: ""
-                 payload_on: "on"
-                 payload_off: "off"
-                 value_template: >-
-                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
-            - component: binary_sensor
-              name: "BI_pressed"
-              config:
-                 state_topic: ""
-                 payload_on: "on"
-                 payload_off: "off"
-                 value_template: >-
-                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
-            - component: binary_sensor
-              name: "BO_pressed"
-              config:
-                 state_topic: ""
-                 payload_on: "on"
-                 payload_off: "off"
-                 value_template: >-
-                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+                   {% if value_json.EB == 1 and value_json.R1 in [0, 3] %}ON{% elif value_json.EB == 1 and value_json.R1 in [1, 2] %}OFF{% endif %}
+                 state_on: "ON"
+                 state_off: "OFF"
+                 command_topic: "req"
+                 payload_on: '{"R1":0,"EB":1,"R2":0,"SA":0,"T21":1,"NU":1,"send":"clear"}'
+                 payload_off: '{"R1":1,"EB":1,"R2":0,"SA":0,"T21":1,"NU":1,"send":"clear"}'
+                 icon: mdi:lightbulb
          virtual:
             - component: select
               name: "action"
@@ -4255,6 +4246,7 @@
               name: "status"
               config:
                  state_topic: ""
+                 device_class: motion
                  value_template: >-
                    {% if value_json.KC == 112 %}ON{% else %}OFF{% endif %}
    0x05:

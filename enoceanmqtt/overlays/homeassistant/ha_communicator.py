@@ -5,6 +5,7 @@ import logging
 import copy
 import os
 import time
+import threading
 import json
 import yaml
 
@@ -19,6 +20,12 @@ class HACommunicator(Communicator):
     _first_mqtt_connect = True
     _system_status_topic = {}
     _dev_name_in_entity = False
+
+    # Cover position tracking
+    _cover_positions = {}  # sensor_name -> int (0–100), None = unknown
+    _cover_timers = {}     # sensor_name -> threading.Timer
+    _cover_moves = {}      # sensor_name -> {start, from_pos, to_pos, duration, sensor, stop_at}
+    _cover_pos_file = None
 
     def __init__(self, config, sensors):
         # Read mapping file
@@ -76,6 +83,14 @@ class HACommunicator(Communicator):
         # Disable Teach-in on startup
         self.enocean.teach_in = False
         logging.info("Auto Teach-in is %s", "enabled" if self.enocean.teach_in else "disabled")
+
+        # Cover position persistence
+        config_dir = '/config' if os.path.isdir('/config') else '.'
+        self._cover_pos_file = os.path.join(config_dir, 'cover_positions.json')
+        self._cover_positions = {}
+        self._cover_timers = {}
+        self._cover_moves = {}
+        self._load_cover_positions()
 
 
     #=============================================================================================
@@ -154,6 +169,19 @@ class HACommunicator(Communicator):
                 self._handle_system_msg(msg, delete=True)
         # Device messages
         else:
+            # Intercept cover commands for time-based position tracking
+            if msg.topic.endswith('/req'):
+                try:
+                    payload = json.loads(msg.payload.decode('utf-8'))
+                    if isinstance(payload, dict) and 'DB1' in payload:
+                        for sensor in self.sensors:
+                            if msg.topic == sensor['name'] + '/req':
+                                if (sensor.get('ha_travel_time_up') or
+                                        sensor.get('ha_travel_time_down')):
+                                    self._track_cover_command(sensor, payload)
+                                break
+                except Exception:
+                    pass
             super()._on_mqtt_message(_mqtt_client, _userdata, msg)
 
 
@@ -292,9 +320,18 @@ class HACommunicator(Communicator):
             cfg['device'] = {}
             cfg['device']['name'] = dev_name
             cfg['device']['identifiers'] = address if address != 'FFFFFFFF' else dev_uid
-            cfg['device']['model'] = eep_dash+" @"+address if address != 'FFFFFFFF' else \
-                                     eep_dash+' (VIRTUAL) / '+sender+'->'+address
-            cfg['device']['manufacturer'] = "EnOcean"
+
+            # Use EEP-level defaults from mapping, then per-sensor overrides from conf
+            try:
+                eep_devcfg = self._ha_mapping[rorg][func][type_]['device_config']
+            except (KeyError, TypeError):
+                eep_devcfg = {}
+            default_model = eep_dash+" @"+address if address != 'FFFFFFFF' else \
+                            eep_dash+' (VIRTUAL) / '+sender+'->'+address
+            cfg['device']['model'] = sensor.get('ha_model') or \
+                                     eep_devcfg.get('model', default_model)
+            cfg['device']['manufacturer'] = sensor.get('ha_manufacturer') or \
+                                            eep_devcfg.get('manufacturer', 'EnOcean')
             cfg['device']['configuration_url'] = 'http://tools.enocean-alliance.org/EEPViewer/profiles/'+\
                                                  eep_dash.replace("-","/")+'/'+\
                                                  eep_dash+'.pdf'
@@ -364,6 +401,136 @@ class HACommunicator(Communicator):
                         ## Remove the sensor from the database
                         #self._devmgr.db_remove_device_by_address(sensor['address'])
 
+
+    #=============================================================================================
+    # COVER POSITION TRACKING
+    #=============================================================================================
+    def _load_cover_positions(self):
+        try:
+            with open(self._cover_pos_file, 'r') as f:
+                self._cover_positions = json.load(f)
+            logging.info("Loaded cover positions from %s: %s", self._cover_pos_file,
+                         self._cover_positions)
+        except (FileNotFoundError, json.JSONDecodeError):
+            self._cover_positions = {}
+
+    def _save_cover_positions(self):
+        try:
+            with open(self._cover_pos_file, 'w') as f:
+                json.dump(self._cover_positions, f)
+        except Exception as exc:
+            logging.warning("Could not save cover positions: %s", exc)
+
+    def _track_cover_command(self, sensor, payload):
+        '''Called on every cover req message. Updates position tracking and starts timer.'''
+        name = sensor['name']
+        db1 = int(payload.get('DB1', 0))
+        ha_target = payload.get('HA_TARGET')  # set_position target (None for open/close)
+        if ha_target is not None:
+            ha_target = int(ha_target)
+
+        travel_time_up   = float(sensor.get('ha_travel_time_up')   or 30)
+        travel_time_down = float(sensor.get('ha_travel_time_down') or
+                                 sensor.get('ha_travel_time_up')   or 30)
+        # ha_slat_time: seconds at the START of each move where slats open/close
+        # before actual travel begins — position stays unchanged during this phase.
+        slat_time = float(sensor.get('ha_slat_time') or 0)
+
+        # Cancel any running timer and compute mid-travel position
+        self._cancel_cover_timer(name)
+        current_pos = self._cover_positions.get(name)
+
+        if db1 == 0:  # STOP — position already updated by _cancel_cover_timer
+            return
+
+        if db1 == 1:  # UP → open → toward 100%
+            start_pos = current_pos if current_pos is not None else 0
+            target_pos = ha_target if ha_target is not None else 100
+            effective_travel = max(0.0, travel_time_up - slat_time)
+            duration = slat_time + (target_pos - start_pos) / 100.0 * effective_travel
+            needs_stop = ha_target is not None
+        elif db1 == 2:  # DOWN → close → toward 0%
+            start_pos = current_pos if current_pos is not None else 100
+            target_pos = ha_target if ha_target is not None else 0
+            effective_travel = max(0.0, travel_time_down - slat_time)
+            duration = slat_time + (start_pos - target_pos) / 100.0 * effective_travel
+            needs_stop = ha_target is not None
+        else:
+            return
+
+        duration = max(0.0, duration)
+        if duration <= 0:
+            self._cover_positions[name] = target_pos
+            self._publish_cover_pos(sensor, target_pos)
+            self._save_cover_positions()
+            return
+
+        self._cover_moves[name] = {
+            'start':          time.monotonic(),
+            'from_pos':       start_pos,
+            'to_pos':         target_pos,
+            'duration':       duration,
+            'slat_time':      slat_time,
+            'effective_travel': duration - slat_time,
+            'sensor':         sensor,
+            'needs_stop':     needs_stop,
+        }
+        timer = threading.Timer(duration, self._on_cover_complete, args=[name])
+        timer.daemon = True
+        timer.start()
+        self._cover_timers[name] = timer
+        logging.info("Cover %s: moving from %s%% toward %d%%, duration=%.1fs (slat=%.1fs)",
+                     name, current_pos, target_pos, duration, slat_time)
+
+    def _cancel_cover_timer(self, name):
+        '''Cancel running timer; compute and store mid-travel position.'''
+        timer = self._cover_timers.pop(name, None)
+        if timer:
+            timer.cancel()
+        move = self._cover_moves.pop(name, None)
+        if move:
+            elapsed = time.monotonic() - move['start']
+            slat_time = move.get('slat_time', 0)
+            eff_travel = move.get('effective_travel', move['duration'])
+            if elapsed <= slat_time or eff_travel <= 0:
+                # Still in slat phase — shutter hasn't moved yet
+                pos = move['from_pos']
+            else:
+                fraction = min((elapsed - slat_time) / eff_travel, 1.0)
+                pos = move['from_pos'] + (move['to_pos'] - move['from_pos']) * fraction
+            pos = round(max(0, min(100, pos)))
+            self._cover_positions[name] = pos
+            self._publish_cover_pos(move['sensor'], pos)
+            self._save_cover_positions()
+            logging.info("Cover %s: stopped mid-travel at %d%%", name, pos)
+
+    def _on_cover_complete(self, name):
+        '''Timer callback: movement finished, set final position.'''
+        move = self._cover_moves.pop(name, None)
+        self._cover_timers.pop(name, None)
+        if not move:
+            return
+        target_pos = move['to_pos']
+        sensor = move['sensor']
+        self._cover_positions[name] = target_pos
+        self._publish_cover_pos(sensor, target_pos)
+        self._save_cover_positions()
+        logging.info("Cover %s: movement complete, position=%d%%", name, target_pos)
+
+        # For set_position: auto-send STOP to FSB14 so motor actually stops.
+        # Skip for end-stop targets (0% and 100%) — let FSB14 run to mechanical end stop.
+        if move.get('needs_stop') and target_pos not in (0, 100):
+            stop_sensor = copy.copy(sensor)
+            stop_sensor['data'] = {'DB3': 0, 'DB2': 0, 'DB1': 0, 'DB0': 8}
+            destination = [(sensor['address'] >> i * 8) & 0xff for i in reversed(range(4))]
+            self._send_packet(stop_sensor, destination, None)
+            logging.info("Cover %s: sent auto-STOP at position %d%%", name, target_pos)
+
+    def _publish_cover_pos(self, sensor, pos):
+        '''Publish position to CMD4 so HA MQTT cover updates.'''
+        retain = str(sensor.get('persistent')) in ("True", "true", "1")
+        self.mqtt.publish(sensor['name'] + '/CMD4',
+                          json.dumps({'POS': pos}), retain=retain)
 
     #=============================================================================================
     # ENOCEAN TO MQTT

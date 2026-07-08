@@ -59,10 +59,17 @@ def load_config_file(config_files):
                 new_sens = {'name': mqtt_prefix + section}
                 for key in config_parser[section]:
                     try:
-                        if key in ('command', 'channel', 'publish_json'):
+                        if key in ('command', 'channel', 'publish_json', 'ha_model', 'ha_manufacturer'):
                             new_sens[key] = config_parser[section][key]
                         else:
-                            new_sens[key] = int(config_parser[section][key], 0)
+                            raw = config_parser[section][key]
+                            try:
+                                new_sens[key] = int(raw, 0)
+                            except ValueError:
+                                try:
+                                    new_sens[key] = float(raw)
+                                except ValueError:
+                                    new_sens[key] = raw
                     except KeyError:
                         new_sens[key] = None
                 sensors.append(new_sens)
