@@ -673,6 +673,31 @@ class HACommunicator(Communicator):
                          name, runtime_s, direction, from_pos, pos)
 
     #=============================================================================================
+    # MQTT TO ENOCEAN
+    #=============================================================================================
+    def _send_packet(self, sensor, destination, command=None,
+                     negate_direction=False, learn_data=None):
+        '''Send packet; emulate the release telegram of a real rocker switch.
+
+        Physical EnOcean switches always send a release telegram when the
+        button is let go. Some actuators depend on it: an Eltako FUD14
+        dimmer treats a press without release as "button held" and starts
+        an endless dim ramp. FSR14 relays switch on the press and ignore
+        the release, so sending it is always safe.'''
+        super()._send_packet(sensor, destination, command,
+                             negate_direction, learn_data)
+        if learn_data is None and sensor.get('rorg') == 0xF6:
+            data = sensor.get('data') or {}
+            if data.get('EB') == 1:
+                release_sensor = copy.copy(sensor)
+                release_sensor['data'] = {'R1': 0, 'EB': 0, 'R2': 0, 'SA': 0,
+                                          'T21': data.get('T21', 1), 'NU': 0}
+                timer = threading.Timer(
+                    0.15, super()._send_packet, args=[release_sensor, destination])
+                timer.daemon = True
+                timer.start()
+
+    #=============================================================================================
     # ENOCEAN TO MQTT
     #=============================================================================================
     def _publish_mqtt(self, sensor, mqtt_json):
