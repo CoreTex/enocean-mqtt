@@ -5,4 +5,3 @@ deploy
 __pycache__
 *.egg-info
 DEPLOYMENT.md
-README.md
