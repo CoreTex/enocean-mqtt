@@ -32,6 +32,9 @@ class Communicator:
     def __init__(self, config, sensors):
         self.conf = config
         self.sensors = sensors
+        # last published state per topic, re-published after MQTT reconnects
+        self._state_cache = {}
+        self._connected_once = False
 
         # check for mandatory configuration
         if 'mqtt_host' not in self.conf or 'enocean_port' not in self.conf:
@@ -87,6 +90,11 @@ class Communicator:
             for cur_sensor in self.sensors:
                 # logging.debug("MQTT subscribing: %s", cur_sensor['name']+'/req/#')
                 mqtt_client.subscribe(cur_sensor['name']+'/req/#')
+            # after a reconnect, re-publish states that may have been
+            # lost while the connection was down
+            if self._connected_once:
+                self._republish_state_cache()
+            self._connected_once = True
         else:
             logging.error("Error connecting to MQTT broker: %s",
                           self.CONNECTION_RETURN_CODE[return_code]
@@ -295,7 +303,7 @@ class Communicator:
                 if channel_id:
                     aux_data.update({"_RSSI_": mqtt_json['_RSSI_']})
             else:
-                self.mqtt.publish(sensor['name']+"/_RSSI_", mqtt_json['_RSSI_'], retain=retain)
+                self._mqtt_publish_state(sensor['name']+"/_RSSI_", mqtt_json['_RSSI_'], retain=retain)
         # Delete RSSI if already handled
         if channel_id or not mqtt_publish_json or not mqtt_publish_rssi:
             del mqtt_json['_RSSI_']
@@ -307,13 +315,13 @@ class Communicator:
                 if mqtt_publish_json:
                     aux_data.update({"_DATE_": mqtt_json['_DATE_']})
                 else:
-                    self.mqtt.publish(sensor['name']+"/_DATE_", mqtt_json['_DATE_'], retain=retain)
+                    self._mqtt_publish_state(sensor['name']+"/_DATE_", mqtt_json['_DATE_'], retain=retain)
         else:
             del mqtt_json['_DATE_']
 
         # Publish auxiliary data
         if aux_data:
-            self.mqtt.publish(sensor['name'], json.dumps(aux_data), retain=retain)
+            self._mqtt_publish_state(sensor['name'], json.dumps(aux_data), retain=retain)
 
         # Determine MQTT topic
         topic = sensor['name']
@@ -327,10 +335,10 @@ class Communicator:
         logging.debug("%s: Sent MQTT: %s", topic, value)
 
         if mqtt_publish_json:
-            self.mqtt.publish(topic, value, retain=retain)
+            self._mqtt_publish_state(topic, value, retain=retain)
         else:
             for prop_name, value in mqtt_json.items():
-                self.mqtt.publish(f"{topic}/{prop_name}", value, retain=retain)
+                self._mqtt_publish_state(f"{topic}/{prop_name}", value, retain=retain)
 
     def _read_packet(self, packet):
         '''interpret packet, read properties and publish to MQTT'''
@@ -356,22 +364,7 @@ class Communicator:
                     # Handling received data packet
                     found_property = self._handle_data_packet( packet, cur_sensor, mqtt_json)
                     if not found_property:
-                        logging.warning("message not interpretable: %s", cur_sensor['name'])
-                        retain = str(cur_sensor.get('persistent')) in ("True", "true", "1")
-                        diag_data = {k: v for k, v in mqtt_json.items() if k.startswith('_')}
-                        # A5/4BS position feedback from roller shutter actuators (e.g. Eltako FSB14)
-                        if (packet.rorg == RORG.BS4 and
-                                len(packet.data) >= 5 and
-                                packet.data[4] & 0x08):  # LRN bit=1 means data telegram
-                            raw_pos = packet.data[2]  # DB2: 0=open, 255=closed
-                            pos = round(raw_pos * 100 / 255)
-                            pos_data = {'POS': pos}
-                            pos_data.update(diag_data)
-                            channel_topic = cur_sensor['name'] + '/CMD4'
-                            self.mqtt.publish(channel_topic, json.dumps(pos_data), retain=retain)
-                            logging.debug("%s: A5 position feedback raw=%d → POS=%d", cur_sensor['name'], raw_pos, pos)
-                        elif diag_data:
-                            self.mqtt.publish(cur_sensor['name'], json.dumps(diag_data), retain=retain)
+                        self._handle_unparsed_packet(packet, cur_sensor, mqtt_json)
                     else:
                         self._publish_mqtt(cur_sensor, mqtt_json)
                 else:
@@ -380,6 +373,34 @@ class Communicator:
 
                 # The packet has been handled
                 break
+
+    def _handle_unparsed_packet(self, packet, sensor, mqtt_json):
+        '''Fallback for packets that do not match the sensor's configured EEP.
+        Publishes diagnostic data only. Subclasses may override to give such
+        packets a meaning (e.g. Eltako actuator feedback telegrams).'''
+        logging.warning("message not interpretable: %s", sensor['name'])
+        self._publish_diag(sensor, mqtt_json)
+
+    def _publish_diag(self, sensor, mqtt_json):
+        '''Publish the diagnostic part (_RSSI_/_DATE_) of a packet.'''
+        diag_data = {k: v for k, v in mqtt_json.items() if k.startswith('_')}
+        if diag_data:
+            retain = str(sensor.get('persistent')) in ("True", "true", "1")
+            self._mqtt_publish_state(sensor['name'], json.dumps(diag_data), retain=retain)
+
+    def _mqtt_publish_state(self, topic, payload, retain=False):
+        '''Publish device state with QoS 1 and remember it so it can be
+        re-published after an MQTT reconnect.'''
+        self._state_cache[topic] = (payload, retain)
+        self.mqtt.publish(topic, payload, retain=retain, qos=1)
+
+    def _republish_state_cache(self):
+        '''Re-publish last known device states after an MQTT reconnect.'''
+        if self._state_cache:
+            logging.info("Re-publishing %d cached state topics after reconnect",
+                         len(self._state_cache))
+            for topic, (payload, retain) in list(self._state_cache.items()):
+                self.mqtt.publish(topic, payload, retain=retain, qos=1)
 
     def _handle_data_packet(self, packet, sensor, mqtt_json):
         # data packet received
@@ -530,9 +551,11 @@ class Communicator:
         # -> VLD EnOcean devices use UTE as learn mechanism
         if found_sensor['rorg'] == RORG.VLD and packet.rorg != RORG.UTE:
             packet.learn = False
-        # -> RPS EnOcean devices only send normal data telegrams.
-        # Hence learn can always be set to false
-        elif found_sensor['rorg'] == RORG.RPS:
+        # -> RPS telegrams carry no learn bit, so the EnOcean library flags
+        # them as learn by default. They are always normal data telegrams,
+        # even when the device is configured with another EEP (e.g. Eltako
+        # FSB14 covers configured as A5-3F-7F send F6 status telegrams).
+        elif packet.rorg == RORG.RPS:
             packet.learn = False
 
         # interpret packet, read properties and publish to MQTT

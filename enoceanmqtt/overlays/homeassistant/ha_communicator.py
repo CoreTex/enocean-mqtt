@@ -10,6 +10,7 @@ import json
 import yaml
 
 import enocean.utils
+from enocean.protocol.constants import PACKET, RORG
 from enoceanmqtt.communicator import Communicator
 from enoceanmqtt.overlays.homeassistant.device_manager import DeviceManager
 
@@ -25,6 +26,7 @@ class HACommunicator(Communicator):
     _cover_positions = {}  # sensor_name -> int (0–100), None = unknown
     _cover_timers = {}     # sensor_name -> threading.Timer
     _cover_moves = {}      # sensor_name -> {start, from_pos, to_pos, duration, sensor, stop_at}
+    _cover_anchors = {}    # sensor_name -> {pos, direction, ts}: position before the last move
     _cover_pos_file = None
 
     def __init__(self, config, sensors):
@@ -90,6 +92,8 @@ class HACommunicator(Communicator):
         self._cover_positions = {}
         self._cover_timers = {}
         self._cover_moves = {}
+        self._cover_anchors = {}
+        self._cover_lock = threading.RLock()
         self._load_cover_positions()
 
 
@@ -103,6 +107,11 @@ class HACommunicator(Communicator):
             # listen to enocean send requests
             for cur_sensor in self.sensors:
                 mqtt_client.subscribe(cur_sensor['name']+'/req/#')
+
+            # after a reconnect, re-publish states that may have been
+            # lost while the connection was down
+            if not self._first_mqtt_connect:
+                self._republish_state_cache()
 
             # MQTT operations at startup only
             if self._first_mqtt_connect:
@@ -176,8 +185,7 @@ class HACommunicator(Communicator):
                     if isinstance(payload, dict) and 'DB1' in payload:
                         for sensor in self.sensors:
                             if msg.topic == sensor['name'] + '/req':
-                                if (sensor.get('ha_travel_time_up') or
-                                        sensor.get('ha_travel_time_down')):
+                                if self._is_fsb14_cover(sensor):
                                     self._track_cover_command(sensor, payload)
                                 break
                 except Exception:
@@ -421,101 +429,133 @@ class HACommunicator(Communicator):
         except Exception as exc:
             logging.warning("Could not save cover positions: %s", exc)
 
-    def _track_cover_command(self, sensor, payload):
-        '''Called on every cover req message. Updates position tracking and starts timer.'''
-        name = sensor['name']
-        db1 = int(payload.get('DB1', 0))
-        ha_target = payload.get('HA_TARGET')  # set_position target (None for open/close)
-        if ha_target is not None:
-            ha_target = int(ha_target)
-
+    def _cover_travel_times(self, sensor):
+        '''Return (travel_time_up, travel_time_down, slat_time) for a cover.'''
         travel_time_up   = float(sensor.get('ha_travel_time_up')   or 30)
         travel_time_down = float(sensor.get('ha_travel_time_down') or
                                  sensor.get('ha_travel_time_up')   or 30)
         # ha_slat_time: seconds at the START of each move where slats open/close
         # before actual travel begins — position stays unchanged during this phase.
         slat_time = float(sensor.get('ha_slat_time') or 0)
+        return travel_time_up, travel_time_down, slat_time
 
-        # Cancel any running timer and compute mid-travel position
-        self._cancel_cover_timer(name)
-        current_pos = self._cover_positions.get(name)
+    def _track_cover_command(self, sensor, payload):
+        '''Called on every cover req message and on actuator movement feedback.
+        Updates position tracking and starts timer.'''
+        with self._cover_lock:
+            name = sensor['name']
+            db1 = int(payload.get('DB1', 0))
+            ha_target = payload.get('HA_TARGET')  # set_position target (None for open/close)
+            if ha_target is not None:
+                ha_target = int(ha_target)
 
-        if db1 == 0:  # STOP — position already updated by _cancel_cover_timer
-            return
+            travel_time_up, travel_time_down, slat_time = self._cover_travel_times(sensor)
 
-        if db1 == 1:  # UP → open → toward 100%
-            start_pos = current_pos if current_pos is not None else 0
-            target_pos = ha_target if ha_target is not None else 100
-            effective_travel = max(0.0, travel_time_up - slat_time)
-            duration = slat_time + (target_pos - start_pos) / 100.0 * effective_travel
-            needs_stop = ha_target is not None
-        elif db1 == 2:  # DOWN → close → toward 0%
-            start_pos = current_pos if current_pos is not None else 100
-            target_pos = ha_target if ha_target is not None else 0
-            effective_travel = max(0.0, travel_time_down - slat_time)
-            duration = slat_time + (start_pos - target_pos) / 100.0 * effective_travel
-            needs_stop = ha_target is not None
-        else:
-            return
+            # Cancel any running timer and compute mid-travel position
+            self._cancel_cover_timer(name)
+            current_pos = self._cover_positions.get(name)
 
-        duration = max(0.0, duration)
-        if duration <= 0:
-            self._cover_positions[name] = target_pos
-            self._publish_cover_pos(sensor, target_pos)
-            self._save_cover_positions()
-            return
+            if db1 == 0:  # STOP — position already updated by _cancel_cover_timer
+                return
 
-        self._cover_moves[name] = {
-            'start':          time.monotonic(),
-            'from_pos':       start_pos,
-            'to_pos':         target_pos,
-            'duration':       duration,
-            'slat_time':      slat_time,
-            'effective_travel': duration - slat_time,
-            'sensor':         sensor,
-            'needs_stop':     needs_stop,
-        }
-        timer = threading.Timer(duration, self._on_cover_complete, args=[name])
-        timer.daemon = True
-        timer.start()
-        self._cover_timers[name] = timer
-        logging.info("Cover %s: moving from %s%% toward %d%%, duration=%.1fs (slat=%.1fs)",
-                     name, current_pos, target_pos, duration, slat_time)
+            if db1 == 1:  # UP → open → toward 100%
+                direction = 'up'
+                start_pos = current_pos if current_pos is not None else 0
+                target_pos = ha_target if ha_target is not None else 100
+                effective_travel = max(0.0, travel_time_up - slat_time)
+                duration = slat_time + (target_pos - start_pos) / 100.0 * effective_travel
+                needs_stop = ha_target is not None
+            elif db1 == 2:  # DOWN → close → toward 0%
+                direction = 'down'
+                start_pos = current_pos if current_pos is not None else 100
+                target_pos = ha_target if ha_target is not None else 0
+                effective_travel = max(0.0, travel_time_down - slat_time)
+                duration = slat_time + (start_pos - target_pos) / 100.0 * effective_travel
+                needs_stop = ha_target is not None
+            else:
+                return
+
+            # Remember where this move started so that the actuator's runtime
+            # feedback telegram can later correct our time-based estimate.
+            self._cover_anchors[name] = {
+                'pos': start_pos,
+                'direction': direction,
+                'ts': time.monotonic(),
+            }
+
+            duration = max(0.0, duration)
+            if duration <= 0:
+                self._set_cover_position(sensor, target_pos)
+                return
+
+            self._cover_moves[name] = {
+                'start':          time.monotonic(),
+                'from_pos':       start_pos,
+                'to_pos':         target_pos,
+                'duration':       duration,
+                'slat_time':      slat_time,
+                'effective_travel': duration - slat_time,
+                'sensor':         sensor,
+                'needs_stop':     needs_stop,
+                'direction':      direction,
+            }
+            timer = threading.Timer(duration, self._on_cover_complete, args=[name])
+            timer.daemon = True
+            timer.start()
+            self._cover_timers[name] = timer
+            logging.info("Cover %s: moving from %s%% toward %d%%, duration=%.1fs (slat=%.1fs)",
+                         name, current_pos, target_pos, duration, slat_time)
 
     def _cancel_cover_timer(self, name):
         '''Cancel running timer; compute and store mid-travel position.'''
-        timer = self._cover_timers.pop(name, None)
-        if timer:
-            timer.cancel()
-        move = self._cover_moves.pop(name, None)
-        if move:
-            elapsed = time.monotonic() - move['start']
-            slat_time = move.get('slat_time', 0)
-            eff_travel = move.get('effective_travel', move['duration'])
-            if elapsed <= slat_time or eff_travel <= 0:
-                # Still in slat phase — shutter hasn't moved yet
-                pos = move['from_pos']
-            else:
-                fraction = min((elapsed - slat_time) / eff_travel, 1.0)
-                pos = move['from_pos'] + (move['to_pos'] - move['from_pos']) * fraction
-            pos = round(max(0, min(100, pos)))
-            self._cover_positions[name] = pos
-            self._publish_cover_pos(move['sensor'], pos)
+        with self._cover_lock:
+            timer = self._cover_timers.pop(name, None)
+            if timer:
+                timer.cancel()
+            move = self._cover_moves.pop(name, None)
+            if move:
+                elapsed = time.monotonic() - move['start']
+                slat_time = move.get('slat_time', 0)
+                eff_travel = move.get('effective_travel', move['duration'])
+                if elapsed <= slat_time or eff_travel <= 0:
+                    # Still in slat phase — shutter hasn't moved yet
+                    pos = move['from_pos']
+                else:
+                    fraction = min((elapsed - slat_time) / eff_travel, 1.0)
+                    pos = move['from_pos'] + (move['to_pos'] - move['from_pos']) * fraction
+                pos = round(max(0, min(100, pos)))
+                self._cover_positions[name] = pos
+                self._publish_cover_pos(move['sensor'], pos)
+                self._save_cover_positions()
+                logging.info("Cover %s: stopped mid-travel at %d%%", name, pos)
+
+    def _drop_cover_move(self, name):
+        '''Cancel running timer and forget the move without publishing an
+        estimate (used when authoritative feedback arrives).'''
+        with self._cover_lock:
+            timer = self._cover_timers.pop(name, None)
+            if timer:
+                timer.cancel()
+            return self._cover_moves.pop(name, None)
+
+    def _set_cover_position(self, sensor, pos):
+        '''Store and publish an authoritative cover position.'''
+        with self._cover_lock:
+            self._cover_positions[sensor['name']] = pos
+            self._publish_cover_pos(sensor, pos)
             self._save_cover_positions()
-            logging.info("Cover %s: stopped mid-travel at %d%%", name, pos)
 
     def _on_cover_complete(self, name):
         '''Timer callback: movement finished, set final position.'''
-        move = self._cover_moves.pop(name, None)
-        self._cover_timers.pop(name, None)
-        if not move:
-            return
-        target_pos = move['to_pos']
-        sensor = move['sensor']
-        self._cover_positions[name] = target_pos
-        self._publish_cover_pos(sensor, target_pos)
-        self._save_cover_positions()
-        logging.info("Cover %s: movement complete, position=%d%%", name, target_pos)
+        with self._cover_lock:
+            move = self._cover_moves.pop(name, None)
+            self._cover_timers.pop(name, None)
+            if not move:
+                return
+            target_pos = move['to_pos']
+            sensor = move['sensor']
+            self._set_cover_position(sensor, target_pos)
+            logging.info("Cover %s: movement complete, position=%d%%", name, target_pos)
 
         # For set_position: auto-send STOP to FSB14 so motor actually stops.
         # Skip for end-stop targets (0% and 100%) — let FSB14 run to mechanical end stop.
@@ -529,8 +569,108 @@ class HACommunicator(Communicator):
     def _publish_cover_pos(self, sensor, pos):
         '''Publish position to CMD4 so HA MQTT cover updates.'''
         retain = str(sensor.get('persistent')) in ("True", "true", "1")
-        self.mqtt.publish(sensor['name'] + '/CMD4',
-                          json.dumps({'POS': pos}), retain=retain)
+        self._mqtt_publish_state(sensor['name'] + '/CMD4',
+                                 json.dumps({'POS': pos}), retain=retain)
+
+    #=============================================================================================
+    # COVER FEEDBACK FROM ACTUATOR (Eltako FSB14)
+    #=============================================================================================
+    # The FSB14 reports every movement, no matter whether it was triggered by
+    # radio or by a wired wall switch:
+    #   - F6 0x01 / 0x02      movement started (up / down)
+    #   - A5 00 tt tt dd 0A   stopped mid-travel after tt (100 ms units) in direction dd
+    #   - F6 0x70 / 0x50      top / bottom end position reached (sent at relay-off)
+    def _is_fsb14_cover(self, sensor):
+        return (sensor.get('rorg') == 0xA5 and sensor.get('func') == 0x3F and
+                sensor.get('type') == 0x7F)
+
+    def _handle_unparsed_packet(self, packet, sensor, mqtt_json):
+        '''Give Eltako FSB14 feedback telegrams a meaning; fall back to
+        diagnostics-only publishing for everything else.'''
+        if self._is_fsb14_cover(sensor) and packet.packet_type == PACKET.RADIO:
+            if packet.rorg == RORG.RPS and len(packet.data) >= 2:
+                status = packet.data[1]
+                if status in (0x01, 0x02):
+                    self._on_cover_feedback_start(
+                        sensor, 'up' if status == 0x01 else 'down')
+                    self._publish_diag(sensor, mqtt_json)
+                    return
+                if status in (0x70, 0x50):
+                    self._on_cover_feedback_endstop(
+                        sensor, 100 if status == 0x70 else 0)
+                    self._publish_diag(sensor, mqtt_json)
+                    return
+            elif (packet.rorg == RORG.BS4 and len(packet.data) >= 5 and
+                    packet.data[4] & 0x08):  # LRN bit set = data telegram
+                runtime_s = ((packet.data[1] << 8) | packet.data[2]) / 10.0
+                direction = packet.data[3]  # 1=up, 2=down
+                if direction in (1, 2):
+                    self._on_cover_feedback_runtime(
+                        sensor, runtime_s, 'up' if direction == 1 else 'down')
+                    self._publish_diag(sensor, mqtt_json)
+                    return
+        super()._handle_unparsed_packet(packet, sensor, mqtt_json)
+
+    def _on_cover_feedback_start(self, sensor, direction):
+        '''Actuator reports movement start. Starts tracking for moves that were
+        not initiated through MQTT (wall switch), so manual moves are tracked too.'''
+        with self._cover_lock:
+            name = sensor['name']
+            move = self._cover_moves.get(name)
+            if move:
+                if move.get('direction') == direction:
+                    # Already tracked (MQTT-initiated move, radio confirmation)
+                    return
+                # Direction changed mid-move (e.g. wall switch pressed while moving)
+            logging.info("Cover %s: actuator reports move %s", name, direction)
+            self._track_cover_command(sensor, {'DB1': 1 if direction == 'up' else 2})
+
+    def _on_cover_feedback_endstop(self, sensor, pos):
+        '''Actuator reached an end position — authoritative, recalibrates any drift.
+        Note: sent when the FSB14 relay switches off, possibly minutes after the
+        shutter physically reached the end stop.'''
+        with self._cover_lock:
+            name = sensor['name']
+            move = self._cover_moves.get(name)
+            if move and (move.get('direction') == 'up') != (pos == 100):
+                # A new move in the opposite direction is already being tracked;
+                # this is a stale relay-off report of the previous run.
+                logging.info("Cover %s: ignoring stale end position report (%d%%)", name, pos)
+                return
+            self._drop_cover_move(name)
+            self._cover_anchors.pop(name, None)
+            self._set_cover_position(sensor, pos)
+            logging.info("Cover %s: end position feedback -> %d%%", name, pos)
+
+    def _on_cover_feedback_runtime(self, sensor, runtime_s, direction):
+        '''Actuator reports the measured runtime of a finished movement —
+        more accurate than our wall-clock estimate, so use it to correct
+        the position.'''
+        with self._cover_lock:
+            name = sensor['name']
+            self._drop_cover_move(name)
+
+            # Anchor = position before the move this runtime report belongs to
+            anchor = self._cover_anchors.pop(name, None)
+            if anchor and anchor.get('direction') == direction and \
+                    time.monotonic() - anchor.get('ts', 0) < 600:
+                from_pos = anchor['pos']
+            else:
+                # Untracked move (e.g. start telegram missed): apply the
+                # delta to the last known position.
+                from_pos = self._cover_positions.get(name)
+                if from_pos is None:
+                    from_pos = 0 if direction == 'up' else 100
+
+            travel_time_up, travel_time_down, slat_time = self._cover_travel_times(sensor)
+            travel = travel_time_up if direction == 'up' else travel_time_down
+            effective_travel = max(0.1, travel - slat_time)
+            delta = max(0.0, runtime_s - slat_time) / effective_travel * 100.0
+            pos = from_pos + delta if direction == 'up' else from_pos - delta
+            pos = round(max(0, min(100, pos)))
+            self._set_cover_position(sensor, pos)
+            logging.info("Cover %s: runtime feedback %.1fs %s from %s%% -> %d%%",
+                         name, runtime_s, direction, from_pos, pos)
 
     #=============================================================================================
     # ENOCEAN TO MQTT
