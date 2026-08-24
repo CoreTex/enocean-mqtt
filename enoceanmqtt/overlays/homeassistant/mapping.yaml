@@ -4232,7 +4232,231 @@
                    {% if ns.action|length>1 %}{% set SA, R2 = 1, ns.action[1] %}{% endif %}
                    {"R1":{{R1}},"EB":{{EB}},"R2":{{R2}},"SA":{{SA}},"T21":{{T21}},"NU":{{NU}},"send":"clear"}
                  icon: "mdi:download"
-      0x02: *F60201
+      ## ---------------------------------------------------------------------
+      ## F6-02-02: Wandtaster (Wippen). Bewusst getrennt von F6-02-01, das in
+      ## dieser Anlage die Aktor-Rueckmeldungen abbildet.
+      ## Welche Wippenhaelfte oben sitzt, haengt von der Verdrahtung ab ->
+      ## passende Variante per 'ha_variant' in der Geraete-Sektion waehlen.
+      ## ---------------------------------------------------------------------
+      0x02:
+         device_config:
+            command: ""
+            channel: ""
+            log_learn: ""
+            direction: ""
+            answer: ""
+            manufacturer: "Eltako GmbH"
+            model: "Wandtaster @FTS14EM"
+         ## Neutral: Tasten unter ihrem EnOcean-Code
+         entities:
+            - component: binary_sensor
+              name: "AI"
+              config:
+                 state_topic: ""
+                 icon: mdi:gesture-tap-button
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "AO"
+              config:
+                 state_topic: ""
+                 icon: mdi:gesture-tap-button
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "BI"
+              config:
+                 state_topic: ""
+                 icon: mdi:gesture-tap-button
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "BO"
+              config:
+                 state_topic: ""
+                 icon: mdi:gesture-tap-button
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+         ## beide Wippen: I-Seite oben
+         wippe_i_oben:
+            - component: binary_sensor
+              name: "links_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "links_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+         ## Einzelwippe (nur A-Seite belegt), O-Seite oben
+         wippe_einfach_o_oben:
+            - component: binary_sensor
+              name: "oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+         ## beide Wippen: O-Seite oben
+         wippe_o_oben:
+            - component: binary_sensor
+              name: "links_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "links_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
+         ## links O oben, rechts I oben
+         wippe_links_o_oben:
+            - component: binary_sensor
+              name: "links_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "links_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+         ## links I oben, rechts O oben
+         wippe_rechts_o_oben:
+            - component: binary_sensor
+              name: "links_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 0) or (value_json.SA and value_json.R2 == 0) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "links_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 1) or (value_json.SA and value_json.R2 == 1) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_oben"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-up-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 3) or (value_json.SA and value_json.R2 == 3) %}on{% else %}off{% endif %}
+            - component: binary_sensor
+              name: "rechts_unten"
+              config:
+                 state_topic: ""
+                 icon: mdi:arrow-down-bold-box-outline
+                 payload_on: "on"
+                 payload_off: "off"
+                 value_template: >-
+                   {% if (value_json.EB and value_json.R1 == 2) or (value_json.SA and value_json.R2 == 2) %}on{% else %}off{% endif %}
    0x04:
       0x01:
          device_config:

@@ -254,11 +254,17 @@ class HACommunicator(Communicator):
         eep_dash = f'{rorg:02X}'+'-'+f'{func:02X}'+'-'+f'{type_:02X}'
         is_virtual = str(sensor.get('virtual')) == '1'
 
-        # If the device is supported, retrieve the device mapping
+        # If the device is supported, retrieve the device mapping.
+        # A device may pick an alternative entity set from the mapping with
+        # 'ha_variant', e.g. wall switches whose rocker halves control
+        # different things depending on how they are wired.
         device_map = None
+        variant = sensor.get('ha_variant')
         try:
             if is_virtual:
                 device_map = copy.deepcopy(self._ha_mapping[rorg][func][type_]['virtual'])
+            elif variant:
+                device_map = copy.deepcopy(self._ha_mapping[rorg][func][type_][variant])
             else:
                 device_map = copy.deepcopy(self._ha_mapping[rorg][func][type_]['entities'])
         except KeyError:
