@@ -52,12 +52,12 @@ class HACommunicator(Communicator):
                 except KeyError:
                     pass
 
-                # Set EEP-related device configuration
-                cur_sensor['command'] = devcfg.get('command')
-                cur_sensor['channel'] = devcfg.get('channel')
-                cur_sensor['log_learn'] = devcfg.get('log_learn')
-                cur_sensor['direction'] = devcfg.get('direction')
-                cur_sensor['answer'] = devcfg.get('answer')
+                # Set EEP-related device configuration. An explicit setting in
+                # the config file wins, so a single device can deviate from the
+                # EEP default (e.g. answering UTE teach-in requests).
+                for key in ('command', 'channel', 'log_learn', 'direction', 'answer'):
+                    if cur_sensor.get(key) in (None, ''):
+                        cur_sensor[key] = devcfg.get(key)
 
                 # Better to work with JSON in HA so force JSON usage
                 # Also force publish_rssi, publish_date and persistent
